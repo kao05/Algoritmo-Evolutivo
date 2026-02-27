@@ -43,7 +43,7 @@ DEF CAJA Solid {
 Panda {
   translation 0 0 0.713
   name "Robot"
-  controller "MAP_Elites"
+  controller "M_BOA"
   supervisor TRUE
   endEffectorSlot [
     DEF PANDA_HAND PandaHand {

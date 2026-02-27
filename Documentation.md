@@ -113,4 +113,68 @@ Esta vez el modelo de la función fitness esta vez estará enfocado a minimizar 
 
 ### Modelo Gaussiano (Intuición)
 
-### UCB 
+Aqui lo que buscamos predecir el rendimiento que tendrá un movimiento aún con una pieza "rota" su objetivo es que la distancia sea 0. <br>
+
+*Prior:* Si elige la celda $\mathbf{x}$ del JSON, cree que llegará exactamente a $\mathbf{x}$
+
+**Fórmula:** 
+$$\mu_0(\mathbf{x}) = - ||\mathbf{x} - \mathbf{x}_{meta}||$$
+
+*Realidad:* El rendimiento real que el robot anota
+**Fórmula:** 
+$$y = - ||\mathbf{x}_{real} - \mathbf{x}_{meta}||$$
+
+
+**Fórmula completa de este proceso:**
+$$\mu_t(\mathbf{x}) = \mu_0(\mathbf{x}) + \mathbf{k}_*^T (\mathbf{K} + \sigma_{ruido}^2 I)^{-1} (\mathbf{y} - \boldsymbol{\mu}_0)$$
+
+<details>
+
+  <summary>Explicación de la función</summary>
+Buscamos el valor más alto.
+
+- $\mu_t(\mathbf{x})$ (El nuevo mapa): Es la nueva predicción de rendimiento para una celda $\mathbf{x}$ que el robot todavía no ha probado.
+- $\mu_0(\mathbf{x})$ (La ilusión inicial): Lo que el robot creía antes de moverse. Según tu JSON, esto suele ser un error de $0$ (creía que llegaría perfecto).
+- $(\mathbf{y} - \boldsymbol{\mu}_0)$ (El Error o "El Golpe de Realidad"): Es la diferencia entre lo que pasó y lo que esperaba. Si esperaba $0$ cm y quedó a $-15$ cm, el error es $-15$.
+- $\mathbf{k}_*^T$ (El Adhesivo del Kernel Matérn): Aquí entra el Matérn 5/2 del que hablamos antes. Este valor mide qué tan "parecida" es la celda $\mathbf{x}$ a la celda que falló $\mathbf{x}_{obs}$. Devuelve un porcentaje (de $0$ a $1$).
+- $(\mathbf{K} + \sigma_{ruido}^2 I)^{-1}$ (El factor de corrección): Es una matriz que agrupa todas las pruebas pasadas y asume un pequeño margen de "ruido" físico para no ser demasiado drástico.
+</details>
+
+### Kernel Matérn
+Es el "motor" interno del Proceso Gaussiano. Su función es propagar la información del daño. Si el robot falla al intentar una postura, el Kernel decide qué tan "parecidas" son las otras posturas del mapa y las marca como probables fracasos también, evitando que el robot pierda el tiempo probando movimientos casi idénticos.Fórmula (Matérn 5/2): $$k(d) = \sigma_v^2 \left( 1 + \frac{\sqrt{5}d}{\rho} + \frac{5d^2}{3\rho^2} \right) \exp\left(-\frac{\sqrt{5}d}{\rho}\right)$$
+<details>
+<summary>Explicación de la función</summary>
+Mide la similitud entre dos comportamientos para saber qué tanto "manchar" el mapa con un error.
+
+- $d$ (Distancia Euclidiana): Es la distancia física entre dos celdas diferentes en tu JSON (la diferencia entre lo que se esperaba que hicieran).
+  
+- $\sigma_v^2$ (Varianza de la señal): Es un límite que representa qué tan drástico puede llegar a ser el error causado por el motor roto.
+  
+- $\rho$ (Rho / Escala de longitud):Define el "radio de influencia" del daño. Si es muy bajo, el robot pensará que el daño solo afecta a esa celda exacta. Si es alto, asumiría que si falló ahí, todas las celdas en 20 cm a la redonda también fallarán, acelerando la adaptación.
+  
+</details>
+
+### UCB (Upper Confidence Bound)
+
+Es el "Tomador de Decisiones". Una vez que el Proceso Gaussiano y el Kernel han ajustado y "manchado" el mapa con las predicciones de fracaso, el robot necesita decidir qué celda de las 50,000 va a probar en su siguiente intento. 
+Esta fórmula equilibra ir a lo seguro (explotación) o intentar algo totalmente nuevo (exploración).
+
+**Fórmula:** 
+
+$$\mathbf{x}_{siguiente} = \arg\max_{\mathbf{x} \in Mapa} \left[\mu_t(\mathbf{x}) + \kappa \sigma_t(\mathbf{x}) \right] $$
+
+<details>
+<summary>Explicación de la función</summary>
+Busca la celda del JSON que obtenga el puntaje total más alto en esta suma.
+
+- $\arg\max$: Representa la búsqueda completa en todo el mapa JSON para quedarse solo con el valor ganador.
+- $\mu_t(\mathbf{x})$ **(Explotación):** Es la predicción actual que hace el modelo Gaussiano. El robot dice: "¿Qué tan cerca me dejará esta celda del cubo según lo que he aprendido de mi motor roto?".
+- $\sigma_t(\mathbf{x})$ **(Exploración / Incertidumbre):** Representa qué tan inseguro está el robot sobre esa celda. Si es una zona de movimientos que no ha intentado usar desde que se dañó, este valor será alto.
+- $\kappa$ **(Kappa):** Es el factor de "personalidad" o curiosidad. Si es $0$, el robot es miedoso y solo usará lo que sabe que medio funciona. Si es un número alto, el robot será curioso e intentará posturas raras que podrían ser la solución perfecta para compensar su daño.
+
+</details>
+
+### Resultados
+
+**Franka Emika Panda**<br>
+![Brazo Robótico Franka Emika Panda](Recursos/grafica_mboa_rendimiento.png)
